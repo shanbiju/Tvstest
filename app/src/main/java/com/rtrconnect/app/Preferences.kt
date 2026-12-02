@@ -21,6 +21,7 @@ internal object Options {
     val logging = booleanPreferencesKey("diagnostic_logging")
     val theme = stringPreferencesKey("theme")
     val imperial = booleanPreferencesKey("imperial")
+    val imperialDistance = booleanPreferencesKey("imperial_distance")
     val demo = booleanPreferencesKey("demo")
     val onboarded = booleanPreferencesKey("onboarded")
 }
@@ -33,6 +34,7 @@ internal data class Settings(
     val logging: Boolean = true,
     val theme: String = "System",
     val imperial: Boolean = false,
+    val imperialDistance: Boolean = false,
     val demo: Boolean = false,
     val onboarded: Boolean = false,
     val loaded: Boolean = false
@@ -51,6 +53,7 @@ internal class PreferencesStore(context: Context) {
             logging = it[Options.logging] ?: true,
             theme = it[Options.theme] ?: "System",
             imperial = it[Options.imperial] ?: false,
+            imperialDistance = it[Options.imperialDistance] ?: (it[Options.imperial] ?: false),
             demo = it[Options.demo] ?: false,
             onboarded = it[Options.onboarded] ?: false,
             loaded = true
@@ -58,6 +61,15 @@ internal class PreferencesStore(context: Context) {
     }
 
     suspend fun <T> set(key: Preferences.Key<T>, value: T) { store.edit { it[key] = value } }
+    suspend fun setSpeedUnits(imperial: Boolean) {
+        store.edit { preferences ->
+            if (preferences[Options.imperialDistance] == null) {
+                preferences[Options.imperialDistance] = preferences[Options.imperial] ?: false
+            }
+            preferences[Options.imperial] = imperial
+        }
+    }
+
     suspend fun forget() { store.edit { it.remove(Options.preferred) } }
     suspend fun clear() { store.edit { it.clear() } }
 }

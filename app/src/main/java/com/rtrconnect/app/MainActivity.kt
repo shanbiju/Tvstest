@@ -49,6 +49,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     fun ridePoints(id: Long) = app.database.rides().observePoints(id)
 
     fun <T> setting(key: Preferences.Key<T>, value: T) = change { app.preferences.set(key, value) }
+    fun setSpeedUnits(imperial: Boolean) = change { app.preferences.setSpeedUnits(imperial) }
     fun forget() = change {
         blockAutoConnect = true
         app.preferences.forget()

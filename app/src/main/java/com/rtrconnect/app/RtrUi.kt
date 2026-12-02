@@ -172,7 +172,8 @@ internal fun RtrApp(
                     } else RideDetails(body, model, ride, settings, rideStatus, save)
                 }
                 tab == Tab.SETTINGS -> SettingsPage(
-                    body, model, settings, settingsPage, { settingsPage = it }, enableNotifications, rideStatus
+                    body, model, settings, settingsPage, { settingsPage = it }, enableNotifications, rideStatus,
+                    bluetooth.entries.isNotEmpty(), save
                 )
             }
         }
@@ -253,8 +254,8 @@ private fun Dashboard(modifier: Modifier, bluetooth: BluetoothState, settings: S
         }
         item {
             Panel("Motorcycle data") {
-                val distance = if (settings.imperial) "mi" else "km"
-                val readings = if (settings.imperial) {
+                val distance = if (settings.imperialDistance) "mi" else "km"
+                val readings = if (settings.imperialDistance) {
                     listOf("113 mi", "2,615 mi", "15 mi", "87 mpg", "Up to date")
                 } else listOf("182 km", "4,208 km", "24 km", "37 km/L", "Up to date")
                 listOf("Range ($distance)", "Odometer ($distance)", "Trip ($distance)", "Mileage", "Service")
@@ -425,9 +426,9 @@ private fun RideDetails(
         item {
             Panel("Phone GPS") {
                 DataRow("Duration", "${summary.durationSeconds / 60} min ${summary.durationSeconds % 60} sec")
-                val unit = if (settings.imperial) "mi" else "km"
-                val metersPerUnit = if (settings.imperial) 1609.344 else 1000.0
-                val speedFactor = 3600 / metersPerUnit
+                val unit = if (settings.imperialDistance) "mi" else "km"
+                val metersPerUnit = if (settings.imperialDistance) 1609.344 else 1000.0
+                val speedFactor = if (settings.imperial) 3600 / 1609.344 else 3.6
                 val speedUnit = if (settings.imperial) "mph" else "km/h"
                 DataRow("Distance", "${decimal(summary.meters / metersPerUnit)} $unit")
                 DataRow("Average speed", "${decimal(summary.averageMps * speedFactor)} $speedUnit")
@@ -497,7 +498,8 @@ private fun Route(points: List<RidePoint>) {
 @Composable
 private fun SettingsPage(
     modifier: Modifier, model: MainViewModel, settings: Settings, page: String?,
-    select: (String?) -> Unit, enableNotifications: () -> Unit, status: RideStatus
+    select: (String?) -> Unit, enableNotifications: () -> Unit, status: RideStatus,
+    hasLogs: Boolean, save: (Export) -> Unit
 ) {
     var confirmation by rememberSaveable { mutableStateOf(false) }
     Page(modifier, page ?: "Settings") {
@@ -547,13 +549,16 @@ private fun SettingsPage(
                                 Text(theme, Modifier.padding(start = 12.dp))
                             }
                         }
-                        Toggle("Miles and miles per hour", settings.imperial) { model.setting(Options.imperial, it) }
+                        Toggle("Speed in miles per hour", settings.imperial, switch = model::setSpeedUnits)
+                        Toggle("Distance in miles", settings.imperialDistance) { model.setting(Options.imperialDistance, it) }
                         Toggle("Dashboard demo mode", settings.demo) { model.setting(Options.demo, it) }
                     }
                 }
                 item {
                     Panel("Diagnostics and privacy") {
                         Toggle("Capture diagnostic logs", settings.logging) { model.setting(Options.logging, it) }
+                        TextButton({ save(model.diagnosticExport(false)) }) { Text("Export diagnostic log") }
+                        TextButton(model.bluetooth::clearLog, enabled = hasLogs) { Text("Clear diagnostic log") }
                         Text("For active ride and Bluetooth sessions, allow notifications in Android.")
                         TextButton(enableNotifications) { Text("Session notifications") }
                         Text("If Android ends active sessions, review RTR Connect’s battery usage settings.")
