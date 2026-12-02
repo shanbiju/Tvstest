@@ -339,6 +339,7 @@ internal class BluetoothTransport(private val app: RtrApplication, private val s
         handler.post { if (gatt === activeGatt) action() }
     }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) = dispatch(gatt) {
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {

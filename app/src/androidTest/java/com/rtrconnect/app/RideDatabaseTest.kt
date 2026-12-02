@@ -12,9 +12,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RideDatabaseTest {
     @Test
-    fun routeOrderAndCascadeDeletion() = runBlocking {
+    fun routeOrderAndCascadeDeletion() = runBlocking<Unit> {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, RideDatabase::class.java).build().use { db ->
+        val db = Room.inMemoryDatabaseBuilder(context, RideDatabase::class.java).build()
+        try {
             val dao = db.rides()
             val id = dao.insert(RideEntity(startedAt = 1_000))
             dao.add(RidePoint(id, 1, 3_000, 1.0, 2.0, 2f))
@@ -25,6 +26,8 @@ class RideDatabaseTest {
             dao.delete(id)
             assertTrue(dao.observe().first().isEmpty())
             assertTrue(dao.observePoints(id).first().isEmpty())
+        } finally {
+            db.close()
         }
     }
 }
