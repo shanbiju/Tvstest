@@ -35,14 +35,22 @@ jobs:
         run: |
           sdkmanager emulator 'system-images;android-33;aosp_atd;x86_64'
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo chown "$(id -un)" /dev/kvm; fi
-          printf 'no\n' | avdmanager create avd --name rtr-api33 --package 'system-images;android-33;aosp_atd;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/rtr-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name rtr-api33 --path "$ANDROID_AVD_HOME/rtr-api33.avd" \
+            --package 'system-images;android-33;aosp_atd;x86_64' --device pixel_5
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx rtr-api33
           "$ANDROID_HOME/emulator/emulator" -avd rtr-api33 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/rtr-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
-          if ! timeout 240 bash -c 'adb wait-for-device; until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'; then
-            tail -100 "$RUNNER_TEMP/rtr-emulator.log"
-            exit 1
-          fi
+          deadline=$((SECONDS + 240))
+          while [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" != 1 ]]; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -100 "$RUNNER_TEMP/rtr-emulator.log"
+              exit 1
+            fi
+            sleep 3
+          done
           ./gradlew --stacktrace connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
