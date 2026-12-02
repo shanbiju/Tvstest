@@ -6,7 +6,7 @@
 2. Install the debug APK on the Samsung Galaxy S10 Plus. Repeat independently on the OPPO F19 Pro. Record the phone’s Android release and build, cluster display status and test time.
 3. Open RTR Connect and choose **Bluetooth → Scan for TI05BL06**. Grant Nearby devices access when prompted on Android 12+. On Android 10–11, allow precise location and enable the system Location switch.
 4. Choose the entry for your cluster. If Android presents a system pairing prompt, follow the manufacturer’s instructions. An existing bond can be reused. If connection fails, note the exact GATT status and whether the retry succeeded.
-5. Open the service inventory and confirm the 5500 service and its 5501–5504 characteristics. Check for `NOTIFY enabled`, `INDICATE enabled`, and a `Read` event. Compare 5504 with the previously observed `00`; record any difference.
+5. Open the service inventory and confirm the 5500 service and its 5501–5504 characteristics. Check for `NOTIFY enabled`, `INDICATE enabled`, and a `Read` event. Record any difference between the 5504 value and the previously observed `00`.
 6. Check that RSSI appears and the state reads **BLE connected · protocol unverified**. Wait 30 seconds and review **Raw packets**. The read response may be the only payload.
 7. Test **Disconnect** with ignition on and verify it stays disconnected. Connect again, turn the ignition off briefly and note retry behavior, then turn it back on. Try the phone’s screen-off behavior while the cluster is connected.
 8. Export the diagnostic log and raw packet view through the Android document picker. Review for identifiers and private bytes before sharing. Record whether Android presented pairing, whether a bond already existed, and any failure message.
