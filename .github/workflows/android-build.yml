@@ -29,6 +29,21 @@ jobs:
           name: rtr-connect-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Run Room instrumentation on Android 13
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          sdkmanager emulator 'system-images;android-33;aosp_atd;x86_64'
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo chown "$(id -un)" /dev/kvm; fi
+          printf 'no\n' | avdmanager create avd --name rtr-api33 --package 'system-images;android-33;aosp_atd;x86_64'
+          "$ANDROID_HOME/emulator/emulator" -avd rtr-api33 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/rtr-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          if ! timeout 240 bash -c 'adb wait-for-device; until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 3; done'; then
+            tail -100 "$RUNNER_TEMP/rtr-emulator.log"
+            exit 1
+          fi
+          ./gradlew --stacktrace connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,4 +51,5 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest
             app/build/reports/lint-results-debug.html
+            app/build/reports/androidTests/connected/
           if-no-files-found: ignore
