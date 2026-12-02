@@ -1,0 +1,63 @@
+name: Android debug build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests, lint, and debug APK
+        run: ./gradlew --stacktrace testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rtr-connect-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Run Room instrumentation on Android 13
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          sdkmanager emulator 'system-images;android-33;aosp_atd;x86_64'
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then sudo chown "$(id -un)" /dev/kvm; fi
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/rtr-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name rtr-api33 --path "$ANDROID_AVD_HOME/rtr-api33.avd" \
+            --package 'system-images;android-33;aosp_atd;x86_64' --device pixel_5
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx rtr-api33
+          "$ANDROID_HOME/emulator/emulator" -avd rtr-api33 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/rtr-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+          deadline=$((SECONDS + 240))
+          while [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" != 1 ]]; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              tail -100 "$RUNNER_TEMP/rtr-emulator.log"
+              exit 1
+            fi
+            sleep 3
+          done
+          ./gradlew --stacktrace connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-check-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/reports/lint-results-debug.html
+            app/build/reports/androidTests/connected/
+          if-no-files-found: ignore
